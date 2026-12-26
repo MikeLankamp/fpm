@@ -193,10 +193,11 @@ public:
     {
 	if (EnableRounding){
 	    // Normal fixed-point multiplication is: x * y / 2**FractionBits.
-	    // To correctly round the last bit in the result, we need one more bit of information.
-	    // We do this by multiplying by two before dividing and adding the LSB to the real result.
-	    auto value = (static_cast<IntermediateType>(m_value) * y.m_value) / (FRACTION_MULT / 2);
-	    m_value = static_cast<BaseType>((value / 2) + (value % 2));
+	    // Round half away from zero with a single right shift instead of two signed divisions.
+	    const auto prod = static_cast<IntermediateType>(m_value) * y.m_value;
+	    constexpr IntermediateType half = FRACTION_MULT >> 1;
+	    const IntermediateType bias = (prod < 0) ? (half - 1) : half;
+	    m_value = static_cast<BaseType>((prod + bias) >> FractionBits);
 	} else {
 	    auto value = (static_cast<IntermediateType>(m_value) * y.m_value) / FRACTION_MULT;
 	    m_value = static_cast<BaseType>(value);

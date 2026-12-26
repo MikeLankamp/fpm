@@ -468,27 +468,28 @@ fixed<B, I, F, R> sqrt(fixed<B, I, F, R> x) noexcept
         return x;
     }
 
-    // Finding the square root of an integer in base-2, from:
-    // https://en.wikipedia.org/wiki/Methods_of_computing_square_roots#Binary_numeral_system_.28base_2.29
-
     // Shift by F first because it's fixed-point.
-    I num = I{x.raw_value()} << F;
-    I res = 0;
+    const I num = I{x.raw_value()} << F;
+    const long hb = detail::find_highest_bit(x.raw_value()) + F;
+    const long shift = hb >> 1;
 
-    // "bit" starts at the greatest power of four that's less than the argument.
-    for (I bit = I{1} << ((detail::find_highest_bit(x.raw_value()) + F) / 2 * 2); bit != 0; bit >>= 2)
+    // Start from a tight overestimate >= floor(sqrt(num)) so Heron's method
+    // converges monotonically down to floor(sqrt(num)).
+    I res = (hb & 1) ? (I{1} << (shift + 1))
+                     : ((shift > 0) ? ((I{3} << (shift - 1)) + 1) : I{2});
+
+    for (;;)
     {
-        const I val = res + bit;
-        res >>= 1;
-        if (num >= val)
+        const I next = (res + num / res) >> 1;
+        if (next >= res)
         {
-            num -= val;
-            res += bit;
+            break;
         }
+        res = next;
     }
 
-    // Round the last digit up if necessary
-    if (num > res)
+    // Round the last digit up if necessary (remainder num - res*res > res).
+    if (num - res * res > res)
     {
         res++;
     }
